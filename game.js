@@ -1,19 +1,50 @@
-// ----- The level -----
-// "." = no track, "#" = track, "A" and "B" = the two stations
+// ----- The levels -----
+// "." = no track, "#" = track, "A" and "B" = the two stations.
+// Easiest first. Every level is checked when the page loads.
 
-const LEVEL = [
-  "..####..",
-  "..#..#..",
-  ".##..#..",
-  "##...#..",
-  "#....##.",
-  "#.....##",
-  "#.##B..A",
-  "###.....",
+const LEVELS = [
+  [
+    "A#####",
+    ".....#",
+    "######",
+    "#.....",
+    "#.....",
+    "#####B",
+  ],
+  [
+    "A##..###",
+    "..#..#.#",
+    ".##..#.#",
+    ".#...#.#",
+    ".#..##.#",
+    "##..#.##",
+    "#..##.#.",
+    "####..#B",
+  ],
+  [
+    ".###....",
+    "##.#.###",
+    "#..###.#",
+    "##.....#",
+    ".B.....#",
+    "...###.#",
+    ".A##.###",
+    "........",
+  ],
+  [
+    "....####",
+    "..B.#..#",
+    ".##.#..#",
+    ".#..#.##",
+    "##.##.#.",
+    "#.##.##.",
+    "#.#.A#..",
+    "###.....",
+  ],
 ];
 
-const SIZE = LEVEL.length;
 const CELL = 48; // size of one cell in pixels (3 screen pixels per sprite pixel)
+const SAVE_KEY = "nonorail-completed"; // where finished levels are saved in the browser
 
 // ----- Cell states -----
 
@@ -276,67 +307,34 @@ const TRAIN_SPEED = 90; // pixels per second
 
 // ----- Page elements -----
 
+const menu = document.getElementById("menu");
+const levelList = document.getElementById("level-list");
+const menuMessage = document.getElementById("menu-message");
+const game = document.getElementById("game");
+const levelTitle = document.getElementById("level-title");
+const backButton = document.getElementById("back");
+const restartButton = document.getElementById("restart");
+const nextButton = document.getElementById("next");
 const board = document.getElementById("board");
 const rowClues = document.getElementById("row-clues");
 const colClues = document.getElementById("col-clues");
 const message = document.getElementById("message");
 
 // ----- Game data -----
+// These change every time a level starts.
 
-const state = [];
-const cells = [];
-const locked = [];
+let levelNumber = 0; // which level is being played (0 = the first)
+let LEVEL = []; // the rows of that level
+let SIZE = 0; // its width and height
+let state = [];
+let cells = [];
+let locked = [];
+let rowTargets = [];
+let colTargets = [];
 let solved = false;
 let drag = null;
-
-// ----- Build the board -----
-
-board.style.gridTemplateColumns = "repeat(" + SIZE + ", " + CELL + "px)";
-
-for (let i = 0; i < SIZE * SIZE; i++) {
-  const row = Math.floor(i / SIZE);
-  const col = i % SIZE;
-  const ch = LEVEL[row][col];
-
-  const cell = document.createElement("div");
-  cell.className = "cell";
-  cell.dataset.index = i;
-  board.appendChild(cell);
-  cells.push(cell);
-
-  if (ch === "A" || ch === "B") {
-    state.push(FILLED);
-    locked.push(true);
-    cell.classList.add("station");
-  } else {
-    state.push(EMPTY);
-    locked.push(false);
-  }
-}
-
-drawBoard();
-
-// ----- Build the clues -----
-
-rowClues.style.gridTemplateRows = "repeat(" + SIZE + ", " + CELL + "px)";
-colClues.style.gridTemplateColumns = "repeat(" + SIZE + ", " + CELL + "px)";
-
-const rowTargets = [];
-const colTargets = [];
-
-for (let r = 0; r < SIZE; r++) {
-  const clue = getClue(LEVEL[r]);
-  rowTargets.push(clue.join(","));
-  rowClues.appendChild(makeClue(clue));
-}
-
-for (let c = 0; c < SIZE; c++) {
-  const clue = getClue(levelColumn(c));
-  colTargets.push(clue.join(","));
-  colClues.appendChild(makeClue(clue));
-}
-
-updateClues();
+let trainRun = 0; // goes up by 1 whenever a train should stop
+let completed = loadProgress(); // numbers of the levels already finished
 
 // ----- Mouse and touch -----
 
@@ -413,7 +411,148 @@ window.addEventListener("pointerup", function () {
   }
 });
 
+// ----- Buttons -----
+
+backButton.addEventListener("click", showMenu);
+
+restartButton.addEventListener("click", function () {
+  startLevel(levelNumber);
+});
+
+nextButton.addEventListener("click", function () {
+  if (levelNumber + 1 < LEVELS.length) {
+    startLevel(levelNumber + 1);
+  } else {
+    showMenu();
+  }
+});
+
+// ----- Start the game -----
+
+checkAllLevels();
+showMenu();
+
 // ----- Functions -----
+
+function checkAllLevels() {
+  for (let n = 0; n < LEVELS.length; n++) {
+    const error = checkLevel(LEVELS[n]);
+    if (error !== null) {
+      menuMessage.textContent = "Level " + (n + 1) + " has a problem: " + error;
+      throw new Error("Level " + (n + 1) + ": " + error);
+    }
+  }
+}
+
+function showMenu() {
+  trainRun++; // stops a train that is still running
+  game.hidden = true;
+  menu.hidden = false;
+
+  levelList.innerHTML = "";
+  for (let n = 0; n < LEVELS.length; n++) {
+    const button = document.createElement("button");
+    button.className = "level-button";
+    if (completed.includes(n)) {
+      button.classList.add("done");
+    }
+    const size = LEVELS[n].length;
+    button.innerHTML =
+      '<span class="level-number">' + (n + 1) + "</span>" +
+      '<span class="level-size">' + size + "×" + size + "</span>";
+    button.addEventListener("click", function () {
+      startLevel(n);
+    });
+    levelList.appendChild(button);
+  }
+}
+
+function startLevel(n) {
+  trainRun++; // stops a train that is still running
+
+  levelNumber = n;
+  LEVEL = LEVELS[n];
+  SIZE = LEVEL.length;
+  state = [];
+  cells = [];
+  locked = [];
+  rowTargets = [];
+  colTargets = [];
+  solved = false;
+  drag = null;
+
+  menu.hidden = true;
+  game.hidden = false;
+  levelTitle.textContent = "Level " + (n + 1);
+  message.textContent = "";
+  nextButton.hidden = true;
+
+  // the board
+  board.innerHTML = "";
+  board.classList.remove("solved");
+  board.style.gridTemplateColumns = "repeat(" + SIZE + ", " + CELL + "px)";
+
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    const ch = levelAt(LEVEL, i);
+
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.dataset.index = i;
+    board.appendChild(cell);
+    cells.push(cell);
+
+    if (ch === "A" || ch === "B") {
+      state.push(FILLED);
+      locked.push(true);
+      cell.classList.add("station");
+    } else {
+      state.push(EMPTY);
+      locked.push(false);
+    }
+  }
+
+  drawBoard();
+
+  // the clues
+  rowClues.innerHTML = "";
+  colClues.innerHTML = "";
+  rowClues.style.gridTemplateRows = "repeat(" + SIZE + ", " + CELL + "px)";
+  colClues.style.gridTemplateColumns = "repeat(" + SIZE + ", " + CELL + "px)";
+
+  for (let r = 0; r < SIZE; r++) {
+    const clue = getClue(LEVEL[r]);
+    rowTargets.push(clue.join(","));
+    rowClues.appendChild(makeClue(clue));
+  }
+
+  for (let c = 0; c < SIZE; c++) {
+    const clue = getClue(levelColumn(c));
+    colTargets.push(clue.join(","));
+    colClues.appendChild(makeClue(clue));
+  }
+
+  updateClues();
+}
+
+function loadProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (Array.isArray(saved)) {
+      return saved;
+    }
+  } catch (error) {
+    // saving isn't available here: start with nothing finished
+  }
+  return [];
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(completed));
+  } catch (error) {
+    // saving isn't available here: progress lasts until the page closes
+  }
+}
 
 function cellIndexAt(event) {
   const element = document.elementFromPoint(event.clientX, event.clientY);
@@ -654,10 +793,17 @@ function checkSolved() {
   drawBoard();
   board.classList.add("solved");
   message.textContent = "Line complete! All aboard!";
+
+  if (!completed.includes(levelNumber)) {
+    completed.push(levelNumber);
+    saveProgress();
+  }
+
   runTrain();
 }
 
 function runTrain() {
+  const myRun = trainRun;
   const route = findRoute();
 
   // an SVG layer on top of the board, holding the route, the smoke and the cars
@@ -685,6 +831,9 @@ function runTrain() {
   let lastPuff = 0;
 
   function frame(now) {
+    if (myRun !== trainRun) {
+      return; // the player left this level, so this train stops
+    }
     if (start === null) {
       start = now;
     }
@@ -738,6 +887,12 @@ function runTrain() {
       requestAnimationFrame(frame);
     } else {
       message.textContent = "The train has arrived at station B. Line complete!";
+      if (levelNumber + 1 < LEVELS.length) {
+        nextButton.textContent = "Next level";
+      } else {
+        nextButton.textContent = "All levels done! Back to levels";
+      }
+      nextButton.hidden = false;
     }
   }
 
@@ -775,8 +930,8 @@ function findRoute() {
   let current = LEVEL.join("").indexOf("A");
   let previous = -1;
   const route = [current];
-  while (levelAt(current) !== "B") {
-    const next = levelNeighbours(current);
+  while (levelAt(LEVEL, current) !== "B") {
+    const next = levelNeighbours(LEVEL, current);
     let nextCell = next[0];
     if (nextCell === previous) {
       nextCell = next[1];
@@ -826,25 +981,108 @@ function between(a, b, amount) {
   };
 }
 
-function levelAt(i) {
-  return LEVEL[Math.floor(i / SIZE)][i % SIZE];
+function levelAt(rows, i) {
+  const size = rows.length;
+  return rows[Math.floor(i / size)][i % size];
 }
 
-function levelNeighbours(i) {
-  const row = Math.floor(i / SIZE);
-  const col = i % SIZE;
+function levelNeighbours(rows, i) {
+  // the neighbouring cells that are track in this level
+  const size = rows.length;
+  const row = Math.floor(i / size);
+  const col = i % size;
   const found = [];
-  if (row > 0 && levelAt(i - SIZE) !== ".") {
-    found.push(i - SIZE);
+  if (row > 0 && levelAt(rows, i - size) !== ".") {
+    found.push(i - size);
   }
-  if (col < SIZE - 1 && levelAt(i + 1) !== ".") {
+  if (col < size - 1 && levelAt(rows, i + 1) !== ".") {
     found.push(i + 1);
   }
-  if (row < SIZE - 1 && levelAt(i + SIZE) !== ".") {
-    found.push(i + SIZE);
+  if (row < size - 1 && levelAt(rows, i + size) !== ".") {
+    found.push(i + size);
   }
-  if (col > 0 && levelAt(i - 1) !== ".") {
+  if (col > 0 && levelAt(rows, i - 1) !== ".") {
     found.push(i - 1);
   }
   return found;
+}
+
+function checkLevel(rows) {
+  const size = rows.length;
+
+  // every row must be the right length and use only . # A B
+  for (let r = 0; r < size; r++) {
+    if (rows[r].length !== size) {
+      return "row " + (r + 1) + " has " + rows[r].length + " cells, it should have " + size;
+    }
+    for (const ch of rows[r]) {
+      if (!".#AB".includes(ch)) {
+        return "row " + (r + 1) + ' has an unknown character "' + ch + '"';
+      }
+    }
+  }
+
+  // find the stations and count the track cells
+  let stationA = -1;
+  let stationB = -1;
+  let trackCount = 0;
+  for (let i = 0; i < size * size; i++) {
+    const ch = levelAt(rows, i);
+    if (ch !== ".") {
+      trackCount++;
+    }
+    if (ch === "A") {
+      if (stationA !== -1) {
+        return "there is more than one station A";
+      }
+      stationA = i;
+    }
+    if (ch === "B") {
+      if (stationB !== -1) {
+        return "there is more than one station B";
+      }
+      stationB = i;
+    }
+  }
+  if (stationA === -1) {
+    return "there is no station A";
+  }
+  if (stationB === -1) {
+    return "there is no station B";
+  }
+
+  // stations touch 1 track cell, all other track touches exactly 2
+  for (let i = 0; i < size * size; i++) {
+    const ch = levelAt(rows, i);
+    const touching = levelNeighbours(rows, i).length;
+    const where = "row " + (Math.floor(i / size) + 1) + ", column " + ((i % size) + 1);
+    if ((ch === "A" || ch === "B") && touching !== 1) {
+      return "station " + ch + " at " + where + " touches " + touching +
+        " track cells, it must touch exactly 1";
+    }
+    if (ch === "#" && touching !== 2) {
+      return "the track at " + where + " touches " + touching +
+        " track cells, it must touch exactly 2 (track can't branch, stop, or run alongside itself)";
+    }
+  }
+
+  // follow the line from A; it must reach B and pass every track cell
+  let previous = -1;
+  let current = stationA;
+  let steps = 1;
+  while (current !== stationB) {
+    const next = levelNeighbours(rows, current);
+    let nextCell = next[0];
+    if (nextCell === previous) {
+      nextCell = next[1];
+    }
+    previous = current;
+    current = nextCell;
+    steps++;
+  }
+  if (steps !== trackCount) {
+    return "some track is not part of the line from A to B";
+  }
+
+  return null;
 }

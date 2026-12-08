@@ -7,14 +7,30 @@
   </head>
   <body>
     <h1>Nonorail</h1>
-    <p>Go from Station A to Station B.</p>
-    <div id="puzzle">
-      <div></div>
-      <div id="col-clues"></div>
-      <div id="row-clues"></div>
-      <div id="board"></div>
+    <p>Build the track. Run the train.</p>
+
+    <div id="menu">
+      <h2>Choose a level</h2>
+      <div id="level-list"></div>
+      <p id="menu-message"></p>
     </div>
-    <p id="message"></p>
+
+    <div id="game" hidden>
+      <div class="toolbar">
+        <button id="back">← Levels</button>
+        <span id="level-title"></span>
+        <button id="restart">Restart</button>
+      </div>
+      <div id="puzzle">
+        <div></div>
+        <div id="col-clues"></div>
+        <div id="row-clues"></div>
+        <div id="board"></div>
+      </div>
+      <p id="message"></p>
+      <button id="next" hidden>Next level</button>
+    </div>
+
     <script src="game.js"></script>
   </body>
 </html>
