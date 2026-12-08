@@ -40,28 +40,27 @@ const COLORS = {
   k: "#2e3236", // dark rail edge
   h: "#9aa3ab", // shiny rail top
   R: "#c8372d", // buffer stop
-  o: "#3a2a24", // dark outline
-  q: "#b5a88c", // platform edge
-  p: "#d9cfb8", // platform
-  z: "#f2ead8", // awning stripes
-  c: "#463c37", // chimney
+  o: "#3b2618", // dark outline
+  n: "#2a1a12", // chimney opening
 };
 
-// Roof colours: station A is teal, station B is red
+// Roof colours: station A has rusty red tin, station B faded green tin
 const ROOF_A = {
-  y: "#7fd0de", // light roof
-  r: "#2a9bb0", // roof
-  m: "#14505c", // ridge
-  s: "#1f7a8c", // shaded roof
-  t: "#186473", // dark shaded roof
+  y: "#d98552", // sunny side
+  r: "#b85a30", // sunny side, darker stripe
+  m: "#6e2a14", // ridge
+  s: "#9a4423", // shady side
+  t: "#80371b", // shady side, darker stripe
+  c: "#9a3f2b", // brick chimneys
 };
 
 const ROOF_B = {
-  y: "#f39a8a",
-  r: "#e0533f",
-  m: "#6e1d14",
-  s: "#b8382a",
-  t: "#962d22",
+  y: "#a9bfa0",
+  r: "#7f9a76",
+  m: "#3e5139",
+  s: "#67805f",
+  t: "#556b4f",
+  c: "#5a5550", // stone chimneys
 };
 
 // Half a cell of track, from the top edge to the middle
@@ -96,30 +95,108 @@ const CURVE = [
   "................",
 ];
 
-// A terminus: the track ends at a buffer stop in front of the station building
+// An old western station: the track ends at a buffer stop in front of the
+// station house with its front gable and two chimneys. Around the house is
+// the same gravel as under the track.
 const STATION = [
   ".dwkhkwwwwkhkwd.",
   "...khk....khk...",
   "...khk....khk...",
   ".dwkhkwwwwkhkwd.",
   "..oRRRRRRRRRRo..",
-  "qqqqqqqqqqqqqqqq",
-  "pppppppppppppppp",
-  "pzrzrzrzrzrzrzrp",
-  "poyyyyyyyyyyyyop",
-  "porrrrrrrrrrrrop",
-  "poyyyyyyyyccyyop",
-  "porrrrrrrrccrrop",
-  "pommmmmmmmmmmmop",
-  "possssssssssssop",
-  "pottttttttttttop",
-  "poooooooooooooop",
+  "................",
+  "....oooooooo....",
+  "....oyymmsso....",
+  "....oyymmsso....",
+  ".ooooyymmssoooo.",
+  ".oncyyymmssyyyo.",
+  ".occrrrmmssrrro.",
+  ".ommmmmmmmmmmmo.",
+  ".ossssssssncsso.",
+  ".ottttttttcctto.",
+  ".oooooooooooooo.",
 ];
 
 const STUB_SVG = spriteToSVG(STUB, COLORS);
 const CURVE_SVG = spriteToSVG(CURVE, COLORS);
 const STATION_A_SVG = spriteToSVG(STATION, { ...COLORS, ...ROOF_A });
 const STATION_B_SVG = spriteToSVG(STATION, { ...COLORS, ...ROOF_B });
+
+// ----- Desert ground -----
+// Small decorations drawn on some empty cells. They disappear when the
+// cell is filled or marked.
+
+const DESERT_COLORS = {
+  g: "#4f7d3a", // cactus
+  G: "#7aa35a", // cactus highlight
+  x: "#c9ad78", // shadow on the sand
+  p: "#b39a6a", // pebble
+  P: "#f0dcae", // pebble highlight
+  y: "#b8a04a", // dry grass
+};
+
+const SMALL_CACTUS = [
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "..........gG....",
+  "..........gG.g..",
+  "........g.gG.g..",
+  "........g.gGgg..",
+  "........gggG....",
+  "..........gG....",
+  "..........gG....",
+  ".........xxxx...",
+  "................",
+  "................",
+];
+
+const PEBBLES = [
+  "................",
+  "................",
+  "................",
+  "...pP...........",
+  "...........p....",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "....Pp..........",
+  ".....p......pP..",
+  "................",
+  "................",
+  "................",
+];
+
+const DRY_GRASS = [
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  "..y.y...........",
+  "...yy.y.........",
+  "..yyyy..........",
+  "................",
+  "................",
+  "................",
+];
+
+const DECOR_SVGS = [
+  spriteToSVG(SMALL_CACTUS, DESERT_COLORS),
+  spriteToSVG(PEBBLES, DESERT_COLORS),
+  spriteToSVG(DRY_GRASS, DESERT_COLORS),
+];
 
 // ----- The train -----
 // Pixel-art sprites again, facing north (the front is at the top).
@@ -376,8 +453,25 @@ function drawCell(i) {
   } else if (state[i] === MARKED) {
     cell.textContent = "✕";
   } else {
-    cell.textContent = "";
+    cell.innerHTML = decorPiece(i);
   }
+}
+
+function decorPiece(i) {
+  // a number from 0 to 12 that looks random but is always the same for this cell
+  const n = (i * 37 + 11) % 13;
+  let kind = -1;
+  if (n === 0) {
+    kind = 0; // cactus
+  } else if (n === 1 || n === 2) {
+    kind = 1; // pebbles
+  } else if (n === 3) {
+    kind = 2; // dry grass
+  }
+  if (kind === -1) {
+    return "";
+  }
+  return '<svg viewBox="0 0 16 16" class="track">' + DECOR_SVGS[kind] + "</svg>";
 }
 
 function connections(i) {

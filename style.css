@@ -58,7 +58,7 @@ h1 {
   gap: 2px;
   padding: 2px;
   width: fit-content;
-  background: #4d7a33;
+  background: #a8874f;
   border-radius: 8px;
   touch-action: none;
   position: relative;
@@ -80,12 +80,12 @@ h1 {
   position: relative;
   width: 48px;
   height: 48px;
-  background: #8cc163;
+  background: #e2c995;
   cursor: pointer;
   display: grid;
   place-items: center;
   font-size: 26px;
-  color: #2f4f20;
+  color: #6b4a2a;
   user-select: none;
 }
 
