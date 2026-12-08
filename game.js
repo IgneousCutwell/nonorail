@@ -43,8 +43,12 @@ const LEVELS = [
   ],
 ];
 
-const CELL = 48; // size of one cell in pixels (3 screen pixels per sprite pixel)
+// Cell sizes in pixels, biggest first. The game uses the biggest one that
+// fits the screen. 48 and 32 are the sharpest (3 and 2 screen pixels per
+// sprite pixel); the in-between sizes are for screens where those don't fit.
+const CELL_SIZES = [48, 40, 32, 28, 24, 20];
 const SAVE_KEY = "nonorail-completed"; // where finished levels are saved in the browser
+const HELP_KEY = "nonorail-help-seen"; // remembers that the player has read "How to play"
 
 // ----- Cell states -----
 
@@ -302,6 +306,7 @@ const COACH = [
 ];
 
 const TRAIN = [LOCOMOTIVE, TENDER, COACH];
+// These are for 48-pixel cells; on smaller cells they shrink to match.
 const CAR_SPACING = 48; // distance between the middles of two cars, in pixels
 const TRAIN_SPEED = 90; // pixels per second
 
@@ -315,6 +320,12 @@ const levelTitle = document.getElementById("level-title");
 const backButton = document.getElementById("back");
 const restartButton = document.getElementById("restart");
 const nextButton = document.getElementById("next");
+const soundButton = document.getElementById("sound");
+const helpButton = document.getElementById("help-button");
+const helpBox = document.getElementById("help");
+const gotItButton = document.getElementById("got-it");
+const trackTool = document.getElementById("tool-track");
+const markTool = document.getElementById("tool-mark");
 const board = document.getElementById("board");
 const rowClues = document.getElementById("row-clues");
 const colClues = document.getElementById("col-clues");
@@ -334,6 +345,8 @@ let colTargets = [];
 let solved = false;
 let drag = null;
 let trainRun = 0; // goes up by 1 whenever a train should stop
+let cellSize = 48; // the cell size in use, picked to fit the screen
+let tool = FILLED; // what a tap does: FILLED lays track, MARKED marks ✕
 let completed = loadProgress(); // numbers of the levels already finished
 
 // ----- Mouse and touch -----
@@ -343,15 +356,16 @@ board.addEventListener("contextmenu", function (event) {
 });
 
 board.addEventListener("pointerdown", function (event) {
+  unlockSound();
   const i = cellIndexAt(event);
   if (i === -1 || solved || locked[i]) {
     return;
   }
   event.preventDefault();
 
-  let value = FILLED;
+  let value = tool;
   if (event.button === 2) {
-    value = MARKED;
+    value = MARKED; // a right-click always marks
   }
 
   const from = state[i];
@@ -427,9 +441,44 @@ nextButton.addEventListener("click", function () {
   }
 });
 
+soundButton.addEventListener("click", function () {
+  unlockSound();
+  setSound(!soundOn);
+  showSoundButton();
+});
+
+helpButton.addEventListener("click", function () {
+  helpBox.hidden = !helpBox.hidden;
+});
+
+gotItButton.addEventListener("click", function () {
+  helpBox.hidden = true;
+  try {
+    localStorage.setItem(HELP_KEY, "yes");
+  } catch (error) {
+    // saving isn't available here
+  }
+});
+
+trackTool.addEventListener("click", function () {
+  setTool(FILLED);
+});
+
+markTool.addEventListener("click", function () {
+  setTool(MARKED);
+});
+
+// when the window changes size (or a phone turns sideways), fit the board again
+window.addEventListener("resize", function () {
+  if (!game.hidden && !solved) {
+    fitBoard();
+  }
+});
+
 // ----- Start the game -----
 
 checkAllLevels();
+showSoundButton();
 showMenu();
 
 // ----- Functions -----
@@ -490,7 +539,6 @@ function startLevel(n) {
   // the board
   board.innerHTML = "";
   board.classList.remove("solved");
-  board.style.gridTemplateColumns = "repeat(" + SIZE + ", " + CELL + "px)";
 
   for (let i = 0; i < SIZE * SIZE; i++) {
     const ch = levelAt(LEVEL, i);
@@ -516,8 +564,6 @@ function startLevel(n) {
   // the clues
   rowClues.innerHTML = "";
   colClues.innerHTML = "";
-  rowClues.style.gridTemplateRows = "repeat(" + SIZE + ", " + CELL + "px)";
-  colClues.style.gridTemplateColumns = "repeat(" + SIZE + ", " + CELL + "px)";
 
   for (let r = 0; r < SIZE; r++) {
     const clue = getClue(LEVEL[r]);
@@ -532,6 +578,56 @@ function startLevel(n) {
   }
 
   updateClues();
+  setTool(FILLED);
+
+  // show "How to play" on the first level until the player has read it
+  helpBox.hidden = !(n === 0 && !helpSeen());
+
+  fitBoard();
+}
+
+function fitBoard() {
+  // the space we have: the page width minus the page's padding on both sides
+  const padding = parseFloat(getComputedStyle(document.body).paddingLeft);
+  const available = document.documentElement.clientWidth - padding * 2;
+  const clueWidth = rowClues.offsetWidth + 6; // the row clues and the gap after them
+
+  // pick the biggest cell size that fits
+  cellSize = CELL_SIZES[CELL_SIZES.length - 1];
+  for (const size of CELL_SIZES) {
+    const boardWidth = SIZE * (size + 2) + 2;
+    if (clueWidth + boardWidth <= available) {
+      cellSize = size;
+      break;
+    }
+  }
+
+  document.documentElement.style.setProperty("--cell", cellSize + "px");
+  board.style.gridTemplateColumns = "repeat(" + SIZE + ", " + cellSize + "px)";
+  rowClues.style.gridTemplateRows = "repeat(" + SIZE + ", " + cellSize + "px)";
+  colClues.style.gridTemplateColumns = "repeat(" + SIZE + ", " + cellSize + "px)";
+}
+
+function setTool(newTool) {
+  tool = newTool;
+  trackTool.setAttribute("aria-pressed", tool === FILLED);
+  markTool.setAttribute("aria-pressed", tool === MARKED);
+}
+
+function helpSeen() {
+  try {
+    return localStorage.getItem(HELP_KEY) === "yes";
+  } catch (error) {
+    return false;
+  }
+}
+
+function showSoundButton() {
+  if (soundOn) {
+    soundButton.textContent = "Sound: on";
+  } else {
+    soundButton.textContent = "Sound: off";
+  }
 }
 
 function loadProgress() {
@@ -571,6 +667,7 @@ function paint(i) {
     return;
   }
   state[i] = drag.to;
+  playClick(drag.to === FILLED);
   drawBoard();
   updateClues();
 }
@@ -799,6 +896,7 @@ function checkSolved() {
     saveProgress();
   }
 
+  playWhistle();
   runTrain();
 }
 
@@ -813,7 +911,8 @@ function runTrain() {
   for (const sprite of TRAIN) {
     cars += '<g class="car" opacity="0">' + spriteToSVG(sprite, TRAIN_COLORS) + "</g>";
   }
-  const width = SIZE * (CELL + 2) + 2;
+  const width = SIZE * (cellSize + 2) + 2;
+  const scale = cellSize / 48; // shrinks the train, its speed and its smoke on small cells
   layer.innerHTML =
     '<svg width="' + width + '" height="' + width + '" shape-rendering="crispEdges">' +
     '<path d="' + routePath(route) + '" fill="none"/>' +
@@ -829,6 +928,10 @@ function runTrain() {
   const puffs = [];
   let start = null;
   let lastPuff = 0;
+  let lastChug = 0; // how far the train had gone at the last chug
+  let chugCount = 0;
+  let arrived = false; // has the locomotive reached station B?
+  let allIn = false; // has the whole train reached station B?
 
   function frame(now) {
     if (myRun !== trainRun) {
@@ -838,15 +941,22 @@ function runTrain() {
       start = now;
     }
     const seconds = (now - start) / 1000;
-    const front = seconds * TRAIN_SPEED;
+    const front = seconds * TRAIN_SPEED * scale;
 
     // move each car to its place along the route
     let engine = null;
     for (let k = 0; k < TRAIN.length; k++) {
-      const spot = placeCar(carElements[k], TRAIN[k], path, length, front - k * CAR_SPACING);
+      const spot = placeCar(carElements[k], TRAIN[k], path, length, front - k * CAR_SPACING * scale);
       if (k === 0) {
         engine = spot;
       }
+    }
+
+    // a chug every 22 pixels, so faster trains chug faster
+    if (engine !== null && front - lastChug >= 22 * scale) {
+      lastChug = front;
+      chugCount++;
+      playChug(chugCount % 2 === 1);
     }
 
     // a new puff of smoke from the chimney every 150 milliseconds
@@ -858,8 +968,8 @@ function runTrain() {
       smoke.appendChild(puff);
       puffs.push({
         element: puff,
-        x: engine.x + Math.cos(radians) * 14,
-        y: engine.y + Math.sin(radians) * 14,
+        x: engine.x + Math.cos(radians) * 14 * scale,
+        y: engine.y + Math.sin(radians) * 14 * scale,
         born: now,
       });
     }
@@ -873,7 +983,7 @@ function runTrain() {
         puffs.splice(k, 1);
         continue;
       }
-      const size = Math.round(6 + age * 12);
+      const size = Math.round((6 + age * 12) * scale);
       puff.element.setAttribute("x", Math.round(puff.x - size / 2));
       puff.element.setAttribute("y", Math.round(puff.y - size / 2));
       puff.element.setAttribute("width", size);
@@ -882,7 +992,17 @@ function runTrain() {
     }
 
     // keep going until the last car has arrived and the smoke has cleared
-    const lastCar = front - (TRAIN.length - 1) * CAR_SPACING;
+    const lastCar = front - (TRAIN.length - 1) * CAR_SPACING * scale;
+    if (!arrived && front >= length - 40 * scale) {
+      // the locomotive is pulling into station B
+      arrived = true;
+      playArrival();
+    }
+    if (!allIn && lastCar >= length) {
+      // the last car has gone into the station
+      allIn = true;
+      playStationBell();
+    }
     if (lastCar < length || puffs.length > 0) {
       requestAnimationFrame(frame);
     } else {
@@ -915,11 +1035,12 @@ function placeCar(car, sprite, path, length, distance) {
   car.setAttribute(
     "transform",
     "translate(" + point.x + " " + point.y + ") rotate(" + (angle + 90) +
-      ") scale(3) translate(" + -w / 2 + " " + -h / 2 + ")"
+      ") scale(" + cellSize / 16 + ") translate(" + -w / 2 + " " + -h / 2 + ")"
   );
 
   // fade in as it leaves station A, fade out as it enters station B
-  const fade = Math.min(1, distance / 20, (length - distance) / 20);
+  const fadeLength = cellSize * 0.4;
+  const fade = Math.min(1, distance / fadeLength, (length - distance) / fadeLength);
   car.setAttribute("opacity", fade);
 
   return { x: point.x, y: point.y, angle: angle };
@@ -969,8 +1090,8 @@ function centre(i) {
   const row = Math.floor(i / SIZE);
   const col = i % SIZE;
   return {
-    x: 2 + col * (CELL + 2) + CELL / 2,
-    y: 2 + row * (CELL + 2) + CELL / 2,
+    x: 2 + col * (cellSize + 2) + cellSize / 2,
+    y: 2 + row * (cellSize + 2) + cellSize / 2,
   };
 }
 

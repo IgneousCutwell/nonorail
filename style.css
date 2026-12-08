@@ -1,3 +1,7 @@
+:root {
+  --cell: 48px; /* cell size, changed by game.js to fit the screen */
+}
+
 body {
   margin: 0;
   padding: 24px;
@@ -92,6 +96,78 @@ button:hover {
   font-weight: bold;
 }
 
+.toolbar {
+  flex-wrap: wrap;
+}
+
+/* ----- Tap tool (track or ✕) ----- */
+
+.tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+button[aria-pressed="true"] {
+  background: #16262f;
+  border-color: #16262f;
+  color: #fff8ea;
+}
+
+/* ----- How to play ----- */
+
+#help {
+  max-width: 520px;
+  margin-bottom: 16px;
+  padding: 4px 18px 16px;
+  background: #fff8ea;
+  border: 2px solid #a8874f;
+  border-radius: 12px;
+}
+
+#help h2 {
+  margin: 12px 0 8px;
+}
+
+#help ul {
+  padding-left: 20px;
+}
+
+#help li {
+  margin: 6px 0;
+}
+
+/* ----- Small screens (phones) ----- */
+
+@media (max-width: 600px) {
+  body {
+    padding: 12px;
+  }
+
+  h1 {
+    font-size: 32px;
+  }
+
+  .toolbar {
+    gap: 8px;
+  }
+
+  button {
+    padding: 8px 12px;
+  }
+
+  .clue {
+    font-size: 14px;
+    gap: 5px;
+  }
+
+  #col-clues .clue {
+    gap: 0;
+  }
+}
+
 /* ----- Puzzle layout ----- */
 
 #puzzle {
@@ -159,15 +235,16 @@ button:hover {
 
 .cell {
   position: relative;
-  width: 48px;
-  height: 48px;
+  width: var(--cell);
+  height: var(--cell);
   background: #e2c995;
   cursor: pointer;
   display: grid;
   place-items: center;
-  font-size: 26px;
+  font-size: calc(var(--cell) * 0.55);
   color: #6b4a2a;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .cell.filled {

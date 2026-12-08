@@ -2,12 +2,13 @@
 <html>
   <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Nonorail</title>
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
     <h1>Nonorail</h1>
-    <p>Build the track. Run the train.</p>
+    <p>Choo-choo!</p>
 
     <div id="menu">
       <h2>Choose a level</h2>
@@ -20,6 +21,20 @@
         <button id="back">← Levels</button>
         <span id="level-title"></span>
         <button id="restart">Restart</button>
+        <button id="sound">Sound: on</button>
+        <button id="help-button">How to play</button>
+      </div>
+      <div id="help" hidden>
+        <h2>How to play</h2>
+        <p>Build one unbroken railway line between the two stations.</p>
+        <ul>
+          <li>The numbers next to each row and above each column say how many track cells are in it, in order. "3 1" means a run of 3 track cells, then at least one empty cell, then 1 more.</li>
+          <li>Tap a cell to lay track. Tap it again to take it away.</li>
+          <li>Mark cells you know are empty with ✕: switch to "Mark ✕" under the board, or right-click.</li>
+          <li>Press and drag to fill a whole line at once.</li>
+          <li>Start with the big numbers. A 6 in a row of 6 cells fills the whole row.</li>
+        </ul>
+        <button id="got-it">Got it</button>
       </div>
       <div id="puzzle">
         <div></div>
@@ -27,10 +42,16 @@
         <div id="row-clues"></div>
         <div id="board"></div>
       </div>
+      <div class="tools">
+        <span>Tap to:</span>
+        <button id="tool-track" aria-pressed="true">Lay track</button>
+        <button id="tool-mark" aria-pressed="false">Mark ✕</button>
+      </div>
       <p id="message"></p>
       <button id="next" hidden>Next level</button>
     </div>
 
+    <script src="sound.js"></script>
     <script src="game.js"></script>
   </body>
 </html>
