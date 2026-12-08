@@ -13,12 +13,189 @@ const LEVEL = [
 ];
 
 const SIZE = LEVEL.length;
+const CELL = 48; // size of one cell in pixels (3 screen pixels per sprite pixel)
 
 // ----- Cell states -----
 
 const EMPTY = 0;
 const FILLED = 1;
 const MARKED = 2;
+
+// ----- Directions -----
+// 0 = north (up), 1 = east (right), 2 = south (down), 3 = west (left)
+
+const NORTH = 0;
+const EAST = 1;
+const SOUTH = 2;
+const WEST = 3;
+
+// ----- Track sprites -----
+// Pixel art, 16 x 16 pixels per cell. Each letter is one pixel,
+// "." = nothing (the ballast shows through).
+// All sprites face north; other directions are made by rotating them.
+
+const COLORS = {
+  d: "#4a2d17", // dark wood (sleeper ends)
+  w: "#8a5a32", // wood (sleepers)
+  k: "#2e3236", // dark rail edge
+  h: "#9aa3ab", // shiny rail top
+  R: "#c8372d", // buffer stop
+  o: "#3a2a24", // dark outline
+  q: "#b5a88c", // platform edge
+  p: "#d9cfb8", // platform
+  z: "#f2ead8", // awning stripes
+  c: "#463c37", // chimney
+};
+
+// Roof colours: station A is teal, station B is red
+const ROOF_A = {
+  y: "#7fd0de", // light roof
+  r: "#2a9bb0", // roof
+  m: "#14505c", // ridge
+  s: "#1f7a8c", // shaded roof
+  t: "#186473", // dark shaded roof
+};
+
+const ROOF_B = {
+  y: "#f39a8a",
+  r: "#e0533f",
+  m: "#6e1d14",
+  s: "#b8382a",
+  t: "#962d22",
+};
+
+// Half a cell of track, from the top edge to the middle
+const STUB = [
+  ".dwkhkwwwwkhkwd.",
+  "...khk....khk...",
+  "...khk....khk...",
+  ".dwkhkwwwwkhkwd.",
+  ".dwkhkwwwwkhkwd.",
+  "...khk....khk...",
+  "...khk....khk...",
+  ".dwkhkwwwwkhkwd.",
+];
+
+// A curve joining the top edge to the right edge
+const CURVE = [
+  ".dwkhkwwwwkhkwd.",
+  "...khk....khkw.d",
+  "...khk....wkhkww",
+  "....khk..wwwkhkk",
+  "....khk.ww..wkhh",
+  ".....khkw...wwkk",
+  "...dwkhk...ww..w",
+  "...dwwkhk.ww...w",
+  ".......khkk....w",
+  "........khhkk..w",
+  "........wkkhhkkk",
+  "........ww.kkhhh",
+  "........dd...kkk",
+  "...............w",
+  "...............d",
+  "................",
+];
+
+// A terminus: the track ends at a buffer stop in front of the station building
+const STATION = [
+  ".dwkhkwwwwkhkwd.",
+  "...khk....khk...",
+  "...khk....khk...",
+  ".dwkhkwwwwkhkwd.",
+  "..oRRRRRRRRRRo..",
+  "qqqqqqqqqqqqqqqq",
+  "pppppppppppppppp",
+  "pzrzrzrzrzrzrzrp",
+  "poyyyyyyyyyyyyop",
+  "porrrrrrrrrrrrop",
+  "poyyyyyyyyccyyop",
+  "porrrrrrrrccrrop",
+  "pommmmmmmmmmmmop",
+  "possssssssssssop",
+  "pottttttttttttop",
+  "poooooooooooooop",
+];
+
+const STUB_SVG = spriteToSVG(STUB, COLORS);
+const CURVE_SVG = spriteToSVG(CURVE, COLORS);
+const STATION_A_SVG = spriteToSVG(STATION, { ...COLORS, ...ROOF_A });
+const STATION_B_SVG = spriteToSVG(STATION, { ...COLORS, ...ROOF_B });
+
+// ----- The train -----
+// Pixel-art sprites again, facing north (the front is at the top).
+
+const TRAIN_COLORS = {
+  X: "#b3261e", // red frame
+  N: "#16181b", // black
+  B: "#2b2f34", // dark grey (smokebox)
+  G: "#4a5058", // grey
+  L: "#8c949c", // light grey (shine)
+  Y: "#d8a23a", // brass
+  C: "#222226", // coal
+  D: "#4b4b52", // coal highlights
+  W: "#ffe7a3", // lamp
+};
+
+const LOCOMOTIVE = [
+  ".XXXXWWXXXX.",
+  ".X.NNNNNN.X.",
+  "XX.NBBBBN.XX",
+  "X.NBBBBBBN.X",
+  "X.NBNNNNBN.X",
+  "X.NBNNNNBN.X",
+  "X.NBBBBBBN.X",
+  "X.NGLLLLGN.X",
+  "X.NGLYYLGN.X",
+  "X.NGLYYLGN.X",
+  "X.NGLLLLGN.X",
+  "X.NGLLLLGN.X",
+  "XNNNNNNNNNNX",
+  "XNGGGGGGGGNX",
+  "XNGLLLLLLGNX",
+  "XNGGGGGGGGNX",
+  "XNNNNNNNNNNX",
+  ".XXXXXXXXXX.",
+];
+
+const TENDER = [
+  ".XXXXXXXXXX.",
+  "XNNNNNNNNNNX",
+  "XNCCCCCCCCNX",
+  "XNCDCCDCCCNX",
+  "XNCCCDCCDCNX",
+  "XNCDCCCCCCNX",
+  "XNCCCCDCCDNX",
+  "XNNNNNNNNNNX",
+  "XNGGGGGGGGNX",
+  "XNGLLLLLLGNX",
+  "XNNNNNNNNNNX",
+  ".XXXXXXXXXX.",
+];
+
+const COACH = [
+  ".XXXXXXXXXX.",
+  "XNNNNNNNNNNX",
+  "XNGGGGGGGGNX",
+  "XNGLLLLLLGNX",
+  "XNGGGGGGGGNX",
+  "XNGGGNNGGGNX",
+  "XNGGGGGGGGNX",
+  "XNGLLLLLLGNX",
+  "XNGGGGGGGGNX",
+  "XNGGGGGGGGNX",
+  "XNGLLLLLLGNX",
+  "XNGGGGGGGGNX",
+  "XNGGGNNGGGNX",
+  "XNGGGGGGGGNX",
+  "XNGLLLLLLGNX",
+  "XNGGGGGGGGNX",
+  "XNNNNNNNNNNX",
+  ".XXXXXXXXXX.",
+];
+
+const TRAIN = [LOCOMOTIVE, TENDER, COACH];
+const CAR_SPACING = 48; // distance between the middles of two cars, in pixels
+const TRAIN_SPEED = 90; // pixels per second
 
 // ----- Page elements -----
 
@@ -33,10 +210,11 @@ const state = [];
 const cells = [];
 const locked = [];
 let solved = false;
+let drag = null;
 
 // ----- Build the board -----
 
-board.style.gridTemplateColumns = "repeat(" + SIZE + ", 40px)";
+board.style.gridTemplateColumns = "repeat(" + SIZE + ", " + CELL + "px)";
 
 for (let i = 0; i < SIZE * SIZE; i++) {
   const row = Math.floor(i / SIZE);
@@ -45,6 +223,7 @@ for (let i = 0; i < SIZE * SIZE; i++) {
 
   const cell = document.createElement("div");
   cell.className = "cell";
+  cell.dataset.index = i;
   board.appendChild(cell);
   cells.push(cell);
 
@@ -52,26 +231,18 @@ for (let i = 0; i < SIZE * SIZE; i++) {
     state.push(FILLED);
     locked.push(true);
     cell.classList.add("station");
-    cell.textContent = ch;
   } else {
     state.push(EMPTY);
     locked.push(false);
   }
-
-  cell.addEventListener("click", function () {
-    changeCell(i, FILLED);
-  });
-
-  cell.addEventListener("contextmenu", function (event) {
-    event.preventDefault();
-    changeCell(i, MARKED);
-  });
 }
+
+drawBoard();
 
 // ----- Build the clues -----
 
-rowClues.style.gridTemplateRows = "repeat(" + SIZE + ", 40px)";
-colClues.style.gridTemplateColumns = "repeat(" + SIZE + ", 40px)";
+rowClues.style.gridTemplateRows = "repeat(" + SIZE + ", " + CELL + "px)";
+colClues.style.gridTemplateColumns = "repeat(" + SIZE + ", " + CELL + "px)";
 
 const rowTargets = [];
 const colTargets = [];
@@ -90,30 +261,216 @@ for (let c = 0; c < SIZE; c++) {
 
 updateClues();
 
-// ----- Functions -----
+// ----- Mouse and touch -----
 
-function changeCell(i, value) {
-  if (solved || locked[i]) {
+board.addEventListener("contextmenu", function (event) {
+  event.preventDefault();
+});
+
+board.addEventListener("pointerdown", function (event) {
+  const i = cellIndexAt(event);
+  if (i === -1 || solved || locked[i]) {
     return;
   }
-  if (state[i] === value) {
-    state[i] = EMPTY;
-  } else {
-    state[i] = value;
+  event.preventDefault();
+
+  let value = FILLED;
+  if (event.button === 2) {
+    value = MARKED;
   }
-  showCell(cells[i], state[i]);
-  updateClues();
-  checkSolved();
+
+  const from = state[i];
+  let to = value;
+  if (from === value) {
+    to = EMPTY;
+  }
+
+  drag = {
+    from: from,
+    to: to,
+    row: Math.floor(i / SIZE),
+    col: i % SIZE,
+    direction: null,
+  };
+  paint(i);
+});
+
+board.addEventListener("pointermove", function (event) {
+  if (drag === null) {
+    return;
+  }
+  const i = cellIndexAt(event);
+  if (i === -1) {
+    return;
+  }
+  const row = Math.floor(i / SIZE);
+  const col = i % SIZE;
+
+  if (drag.direction === null) {
+    if (row !== drag.row) {
+      drag.direction = "column";
+    } else if (col !== drag.col) {
+      drag.direction = "row";
+    }
+  }
+
+  if (drag.direction === "row") {
+    const first = Math.min(col, drag.col);
+    const last = Math.max(col, drag.col);
+    for (let c = first; c <= last; c++) {
+      paint(drag.row * SIZE + c);
+    }
+  } else if (drag.direction === "column") {
+    const first = Math.min(row, drag.row);
+    const last = Math.max(row, drag.row);
+    for (let r = first; r <= last; r++) {
+      paint(r * SIZE + drag.col);
+    }
+  }
+});
+
+window.addEventListener("pointerup", function () {
+  if (drag !== null) {
+    drag = null;
+    checkSolved();
+  }
+});
+
+// ----- Functions -----
+
+function cellIndexAt(event) {
+  const element = document.elementFromPoint(event.clientX, event.clientY);
+  if (element === null) {
+    return -1;
+  }
+  const cell = element.closest(".cell");
+  if (cell === null) {
+    return -1;
+  }
+  return Number(cell.dataset.index);
 }
 
-function showCell(cell, value) {
-  cell.classList.toggle("filled", value === FILLED);
-  cell.classList.toggle("marked", value === MARKED);
-  if (value === MARKED) {
+function paint(i) {
+  if (locked[i] || state[i] !== drag.from) {
+    return;
+  }
+  state[i] = drag.to;
+  drawBoard();
+  updateClues();
+}
+
+function drawBoard() {
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    drawCell(i);
+  }
+}
+
+function drawCell(i) {
+  const cell = cells[i];
+  cell.classList.toggle("filled", state[i] === FILLED);
+
+  if (locked[i]) {
+    cell.innerHTML = stationPiece(i);
+  } else if (state[i] === FILLED) {
+    cell.innerHTML = trackPiece(i);
+  } else if (state[i] === MARKED) {
     cell.textContent = "✕";
   } else {
     cell.textContent = "";
   }
+}
+
+function connections(i) {
+  const row = Math.floor(i / SIZE);
+  const col = i % SIZE;
+  const dirs = [];
+  if (row > 0 && state[i - SIZE] === FILLED) {
+    dirs.push(NORTH);
+  }
+  if (col < SIZE - 1 && state[i + 1] === FILLED) {
+    dirs.push(EAST);
+  }
+  if (row < SIZE - 1 && state[i + SIZE] === FILLED) {
+    dirs.push(SOUTH);
+  }
+  if (col > 0 && state[i - 1] === FILLED) {
+    dirs.push(WEST);
+  }
+  return dirs;
+}
+
+function trackPiece(i) {
+  const dirs = connections(i);
+  let parts = "";
+
+  if (dirs.length === 2 && dirs[1] - dirs[0] !== 2) {
+    // a curve: two neighbours that are not opposite each other
+    let turn = dirs[0];
+    if (dirs[0] === NORTH && dirs[1] === WEST) {
+      turn = WEST;
+    }
+    parts = rotate(CURVE_SVG, turn);
+  } else if (dirs.length === 0) {
+    // no neighbours yet: show a short straight piece
+    parts = rotate(STUB_SVG, NORTH) + rotate(STUB_SVG, SOUTH);
+  } else {
+    // straights, dead ends and junctions: one stub per neighbour
+    for (const d of dirs) {
+      parts += rotate(STUB_SVG, d);
+    }
+  }
+
+  return '<svg viewBox="0 0 16 16" class="track">' + parts + "</svg>";
+}
+
+function stationPiece(i) {
+  const row = Math.floor(i / SIZE);
+  const col = i % SIZE;
+  const letter = LEVEL[row][col];
+
+  // the station faces the one neighbour that is track in the level
+  let facing = NORTH;
+  if (row > 0 && LEVEL[row - 1][col] !== ".") {
+    facing = NORTH;
+  } else if (col < SIZE - 1 && LEVEL[row][col + 1] !== ".") {
+    facing = EAST;
+  } else if (row < SIZE - 1 && LEVEL[row + 1][col] !== ".") {
+    facing = SOUTH;
+  } else if (col > 0 && LEVEL[row][col - 1] !== ".") {
+    facing = WEST;
+  }
+
+  let shape = STATION_A_SVG;
+  if (letter === "B") {
+    shape = STATION_B_SVG;
+  }
+  return '<svg viewBox="0 0 16 16" class="track">' + rotate(shape, facing) + "</svg>";
+}
+
+function rotate(shape, direction) {
+  return '<g transform="rotate(' + direction * 90 + ' 8 8)">' + shape + "</g>";
+}
+
+function spriteToSVG(sprite, palette) {
+  let svg = "";
+  for (let y = 0; y < sprite.length; y++) {
+    const line = sprite[y];
+    let x = 0;
+    while (x < line.length) {
+      const ch = line[x];
+      let end = x + 1;
+      while (end < line.length && line[end] === ch) {
+        end++;
+      }
+      if (ch !== ".") {
+        svg +=
+          '<rect x="' + x + '" y="' + y + '" width="' + (end - x) +
+          '" height="1" fill="' + palette[ch] + '"/>';
+      }
+      x = end;
+    }
+  }
+  return svg;
 }
 
 function getClue(line) {
@@ -195,6 +552,205 @@ function checkSolved() {
     }
   }
   solved = true;
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    if (state[i] === MARKED) {
+      state[i] = EMPTY;
+    }
+  }
+  drawBoard();
   board.classList.add("solved");
   message.textContent = "Line complete! All aboard!";
+  runTrain();
+}
+
+function runTrain() {
+  const route = findRoute();
+
+  // an SVG layer on top of the board, holding the route, the smoke and the cars
+  const layer = document.createElement("div");
+  layer.id = "train-layer";
+  let cars = "";
+  for (const sprite of TRAIN) {
+    cars += '<g class="car" opacity="0">' + spriteToSVG(sprite, TRAIN_COLORS) + "</g>";
+  }
+  const width = SIZE * (CELL + 2) + 2;
+  layer.innerHTML =
+    '<svg width="' + width + '" height="' + width + '" shape-rendering="crispEdges">' +
+    '<path d="' + routePath(route) + '" fill="none"/>' +
+    cars +
+    '<g class="smoke"></g>' +
+    "</svg>";
+  board.appendChild(layer);
+
+  const path = layer.querySelector("path");
+  const smoke = layer.querySelector(".smoke");
+  const carElements = layer.querySelectorAll(".car");
+  const length = path.getTotalLength();
+  const puffs = [];
+  let start = null;
+  let lastPuff = 0;
+
+  function frame(now) {
+    if (start === null) {
+      start = now;
+    }
+    const seconds = (now - start) / 1000;
+    const front = seconds * TRAIN_SPEED;
+
+    // move each car to its place along the route
+    let engine = null;
+    for (let k = 0; k < TRAIN.length; k++) {
+      const spot = placeCar(carElements[k], TRAIN[k], path, length, front - k * CAR_SPACING);
+      if (k === 0) {
+        engine = spot;
+      }
+    }
+
+    // a new puff of smoke from the chimney every 150 milliseconds
+    if (engine !== null && now - lastPuff > 150) {
+      lastPuff = now;
+      const radians = (engine.angle * Math.PI) / 180;
+      const puff = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      puff.setAttribute("fill", "#eeeeee");
+      smoke.appendChild(puff);
+      puffs.push({
+        element: puff,
+        x: engine.x + Math.cos(radians) * 14,
+        y: engine.y + Math.sin(radians) * 14,
+        born: now,
+      });
+    }
+
+    // puffs grow and fade, then disappear
+    for (let k = puffs.length - 1; k >= 0; k--) {
+      const puff = puffs[k];
+      const age = (now - puff.born) / 1000;
+      if (age > 1.2) {
+        puff.element.remove();
+        puffs.splice(k, 1);
+        continue;
+      }
+      const size = Math.round(6 + age * 12);
+      puff.element.setAttribute("x", Math.round(puff.x - size / 2));
+      puff.element.setAttribute("y", Math.round(puff.y - size / 2));
+      puff.element.setAttribute("width", size);
+      puff.element.setAttribute("height", size);
+      puff.element.setAttribute("opacity", 0.8 * (1 - age / 1.2));
+    }
+
+    // keep going until the last car has arrived and the smoke has cleared
+    const lastCar = front - (TRAIN.length - 1) * CAR_SPACING;
+    if (lastCar < length || puffs.length > 0) {
+      requestAnimationFrame(frame);
+    } else {
+      message.textContent = "The train has arrived at station B. Line complete!";
+    }
+  }
+
+  requestAnimationFrame(frame);
+}
+
+function placeCar(car, sprite, path, length, distance) {
+  if (distance < 0 || distance > length) {
+    car.setAttribute("opacity", 0);
+    return null;
+  }
+
+  const point = path.getPointAtLength(distance);
+  const behind = path.getPointAtLength(Math.max(0, distance - 1));
+  const ahead = path.getPointAtLength(Math.min(length, distance + 1));
+  const angle = (Math.atan2(ahead.y - behind.y, ahead.x - behind.x) * 180) / Math.PI;
+
+  const w = sprite[0].length;
+  const h = sprite.length;
+  car.setAttribute(
+    "transform",
+    "translate(" + point.x + " " + point.y + ") rotate(" + (angle + 90) +
+      ") scale(3) translate(" + -w / 2 + " " + -h / 2 + ")"
+  );
+
+  // fade in as it leaves station A, fade out as it enters station B
+  const fade = Math.min(1, distance / 20, (length - distance) / 20);
+  car.setAttribute("opacity", fade);
+
+  return { x: point.x, y: point.y, angle: angle };
+}
+
+function findRoute() {
+  // follow the track in the level from A to B
+  let current = LEVEL.join("").indexOf("A");
+  let previous = -1;
+  const route = [current];
+  while (levelAt(current) !== "B") {
+    const next = levelNeighbours(current);
+    let nextCell = next[0];
+    if (nextCell === previous) {
+      nextCell = next[1];
+    }
+    previous = current;
+    current = nextCell;
+    route.push(current);
+  }
+  return route;
+}
+
+function routePath(route) {
+  const last = route.length - 1;
+
+  // start and end at the buffer stops, a quarter of the way into each station
+  const startPoint = between(centre(route[0]), centre(route[1]), 0.25);
+  const endPoint = between(centre(route[last]), centre(route[last - 1]), 0.25);
+
+  let d = "M" + startPoint.x + " " + startPoint.y;
+  const firstEdge = between(centre(route[0]), centre(route[1]), 0.5);
+  d += " L" + firstEdge.x + " " + firstEdge.y;
+
+  // through each cell: from the edge we came in by, to the edge we leave by
+  for (let k = 1; k < last; k++) {
+    const middle = centre(route[k]);
+    const exit = between(middle, centre(route[k + 1]), 0.5);
+    d += " Q" + middle.x + " " + middle.y + " " + exit.x + " " + exit.y;
+  }
+
+  d += " L" + endPoint.x + " " + endPoint.y;
+  return d;
+}
+
+function centre(i) {
+  const row = Math.floor(i / SIZE);
+  const col = i % SIZE;
+  return {
+    x: 2 + col * (CELL + 2) + CELL / 2,
+    y: 2 + row * (CELL + 2) + CELL / 2,
+  };
+}
+
+function between(a, b, amount) {
+  return {
+    x: a.x + (b.x - a.x) * amount,
+    y: a.y + (b.y - a.y) * amount,
+  };
+}
+
+function levelAt(i) {
+  return LEVEL[Math.floor(i / SIZE)][i % SIZE];
+}
+
+function levelNeighbours(i) {
+  const row = Math.floor(i / SIZE);
+  const col = i % SIZE;
+  const found = [];
+  if (row > 0 && levelAt(i - SIZE) !== ".") {
+    found.push(i - SIZE);
+  }
+  if (col < SIZE - 1 && levelAt(i + 1) !== ".") {
+    found.push(i + 1);
+  }
+  if (row < SIZE - 1 && levelAt(i + SIZE) !== ".") {
+    found.push(i + SIZE);
+  }
+  if (col > 0 && levelAt(i - 1) !== ".") {
+    found.push(i - 1);
+  }
+  return found;
 }
