@@ -1,0 +1,99 @@
+body {
+  margin: 0;
+  padding: 24px;
+  background: #d9eaf3;
+  color: #16262f;
+  font-family: Arial, sans-serif;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 40px;
+}
+
+/* ----- Puzzle layout ----- */
+
+#puzzle {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 6px;
+  width: fit-content;
+}
+
+#col-clues {
+  display: grid;
+  gap: 2px;
+  padding: 0 2px;
+  align-items: end;
+}
+
+#row-clues {
+  display: grid;
+  gap: 2px;
+  padding: 2px 0;
+}
+
+.clue {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+#col-clues .clue {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.clue.done {
+  opacity: 0.3;
+}
+
+/* ----- Board and cells ----- */
+
+#board {
+  display: grid;
+  gap: 2px;
+  padding: 2px;
+  width: fit-content;
+  background: #4d7a33;
+  border-radius: 8px;
+}
+
+.cell {
+  width: 40px;
+  height: 40px;
+  background: #8cc163;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  color: #2f4f20;
+  user-select: none;
+}
+
+.cell.filled {
+  background: #a49685;
+}
+
+.cell.station {
+  background: #e3d6bb;
+  color: #1f7a8c;
+  font-weight: bold;
+  cursor: default;
+}
+
+#board.solved .cell {
+  cursor: default;
+}
+
+/* ----- Message ----- */
+
+#message {
+  min-height: 24px;
+  font-size: 20px;
+  font-weight: bold;
+  color: #d23a2a;
+}
